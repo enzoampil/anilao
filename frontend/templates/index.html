@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anilao Reef Monitor</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>Anilao Reef Monitor</h1>
+            <p class="subtitle">Underwater Species Detection &amp; Population Estimation</p>
+            <p class="location">Vivere Azure, Anilao, Batangas, Philippines</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Upload Section -->
+        <section id="upload-section" class="card">
+            <h2>Upload Underwater Video</h2>
+            <p>Upload a video from the reef to detect and count marine species.</p>
+
+            <div class="upload-area" id="upload-area">
+                <div class="upload-icon">&#127754;</div>
+                <p>Drag &amp; drop your video here, or click to browse</p>
+                <p class="upload-hint">Supported formats: .mov, .mp4, .avi, .mkv, .webm (max 500MB)</p>
+                <input type="file" id="file-input" accept="video/*" hidden>
+            </div>
+
+            <div id="upload-progress" class="progress-container" hidden>
+                <div class="progress-bar">
+                    <div class="progress-fill" id="upload-progress-fill"></div>
+                </div>
+                <p id="upload-status">Uploading...</p>
+            </div>
+        </section>
+
+        <!-- Processing Status Section -->
+        <section id="processing-section" class="card" hidden>
+            <h2>Processing Video</h2>
+            <div class="progress-container">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="processing-progress-fill"></div>
+                </div>
+                <p id="processing-status">Initializing detection model...</p>
+            </div>
+            <div id="processing-details" class="details">
+                <span id="frames-processed">0</span> / <span id="frames-total">0</span> frames
+            </div>
+        </section>
+
+        <!-- Results Section -->
+        <section id="results-section" class="card" hidden>
+            <h2>Results</h2>
+
+            <div class="results-grid">
+                <!-- Summary Cards -->
+                <div class="result-card">
+                    <h3>Total Species Detected</h3>
+                    <div class="result-value" id="total-species">-</div>
+                </div>
+                <div class="result-card">
+                    <h3>Unique Organisms</h3>
+                    <div class="result-value" id="total-organisms">-</div>
+                </div>
+                <div class="result-card">
+                    <h3>Density (per m&sup2;)</h3>
+                    <div class="result-value" id="total-density">-</div>
+                </div>
+                <div class="result-card">
+                    <h3>Processing Time</h3>
+                    <div class="result-value" id="processing-time">-</div>
+                </div>
+            </div>
+
+            <!-- Annotated Video -->
+            <div class="video-output">
+                <h3>Annotated Video</h3>
+                <video id="output-video" controls>
+                    <source src="" type="video/mp4">
+                    Your browser does not support the video tag.
+                </video>
+            </div>
+
+            <!-- Population Table -->
+            <div class="population-table-container">
+                <h3>Population Estimates</h3>
+                <table id="population-table" class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Species</th>
+                            <th>Unique Count</th>
+                            <th>Total Detections</th>
+                            <th>Avg Confidence</th>
+                            <th>First Seen (s)</th>
+                            <th>Last Seen (s)</th>
+                            <th>Density (/m&sup2;)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="population-tbody">
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Download Buttons -->
+            <div class="download-buttons">
+                <a id="download-video-btn" class="btn btn-primary" href="#" download>
+                    Download Annotated Video
+                </a>
+                <a id="download-csv-btn" class="btn btn-secondary" href="#" download>
+                    Download CSV Data
+                </a>
+                <a id="download-json-btn" class="btn btn-secondary" href="#" download>
+                    Download Full JSON
+                </a>
+            </div>
+
+            <!-- Methodology Note -->
+            <div class="methodology">
+                <h3>Methodology</h3>
+                <p id="methodology-text"></p>
+            </div>
+        </section>
+
+        <!-- Previous Jobs Section -->
+        <section id="jobs-section" class="card">
+            <h2>Previous Analyses</h2>
+            <div id="jobs-list" class="jobs-list">
+                <p class="no-jobs">No previous analyses found.</p>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        <div class="container">
+            <p>Anilao Reef Monitor v0.1.0 | Monitoring the coral reefs of Anilao, Batangas</p>
+        </div>
+    </footer>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
