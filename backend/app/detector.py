@@ -1,10 +1,14 @@
 """
-Marine species detector using YOLOv8.
+Marine species detector for Anilao reef monitoring.
 
-Uses a pretrained YOLOv8 model for initial object detection, then applies
-heuristic-based classification to categorize detected objects as marine species.
-For production use, this should be replaced with a model fine-tuned on
-underwater/marine datasets (e.g., FathomNet, Fish4Knowledge).
+Two-stage pipeline:
+  Stage 1: FathomNet Megalodon (YOLOv8x) detects all marine objects
+  Stage 2: CLIP classifies each detection into Anilao reef species
+
+Megalodon is trained on the full FathomNet dataset (~900K marine annotations)
+and outputs a single "object" class. CLIP then performs zero-shot species
+identification by matching cropped detections against text descriptions
+of 20+ species known to inhabit Anilao, Batangas.
 """
 
 import logging
@@ -14,11 +18,14 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
+from .classifier import SpeciesClassifier
 from .config import (
+    ANILAO_SPECIES,
     CONFIDENCE_THRESHOLD,
     IOU_THRESHOLD,
-    MARINE_SPECIES_CATEGORIES,
+    MIN_DETECTION_AREA_PX,
     MODEL_DIR,
+    YOLO_MODEL_FALLBACK,
     YOLO_MODEL_NAME,
 )
 
@@ -34,6 +41,13 @@ class Detection:
     bbox: tuple[int, int, int, int]  # x1, y1, x2, y2
     frame_number: int
     track_id: int | None = None
+    # Species classification metadata
+    common_name: str = ""
+    scientific_name: str = ""
+    family: str = ""
+    trophic_group: str = "unknown"
+    conservation_status: str = "NE"
+    clip_score: float = 0.0
 
     @property
     def area(self) -> int:
@@ -48,7 +62,13 @@ class Detection:
     def to_dict(self) -> dict:
         return {
             "species": self.species,
+            "common_name": self.common_name,
+            "scientific_name": self.scientific_name,
+            "family": self.family,
+            "trophic_group": self.trophic_group,
+            "conservation_status": self.conservation_status,
             "confidence": round(self.confidence, 3),
+            "clip_score": round(self.clip_score, 4),
             "bbox": list(self.bbox),
             "frame_number": self.frame_number,
             "track_id": self.track_id,
@@ -67,50 +87,49 @@ class FrameResult:
     annotated_frame: np.ndarray | None = None
 
 
-# COCO classes that map to marine species
-# YOLOv8 pretrained on COCO has 80 classes
-COCO_TO_MARINE = {
-    # Direct mappings
-    "bird": None,  # Exclude - above water
-    "cat": None,
-    "dog": None,
-    "horse": None,
-    "sheep": None,
-    "cow": None,
-    "elephant": None,
-    "bear": None,
-    "zebra": None,
-    "giraffe": None,
-    # Potential underwater detections (COCO doesn't have great marine coverage)
-    # We'll rely on shape/color heuristics for underwater scenes
-}
-
-# Classes from COCO that could appear underwater or be misidentified marine life
-POSSIBLE_MARINE_COCO_CLASSES = {
-    "bird",  # Could detect fish shapes
-    "kite",  # Could detect manta rays
-    "frisbee",  # Could detect jellyfish
-    "sports ball",  # Could detect pufferfish
-    "bottle",  # Actual underwater debris
-}
-
-
 class MarineDetector:
-    """Detects and classifies marine species in underwater video frames."""
+    """Two-stage marine species detector: Megalodon (YOLO) + CLIP classifier."""
 
-    def __init__(self, model_path: str | None = None):
-        """Initialize the detector with a YOLO model.
+    def __init__(self, model_path: str | None = None, use_classifier: bool = True):
+        """Initialize the detector.
 
         Args:
-            model_path: Path to YOLO model weights. If None, downloads default.
+            model_path: Path to YOLO model weights. If None, uses Megalodon
+                        (falls back to yolov8n if Megalodon not downloaded).
+            use_classifier: Whether to use CLIP species classifier.
         """
         if model_path is None:
-            model_path = str(MODEL_DIR / YOLO_MODEL_NAME)
+            megalodon_path = MODEL_DIR / YOLO_MODEL_NAME
+            if megalodon_path.exists():
+                model_path = str(megalodon_path)
+                logger.info("Using FathomNet Megalodon model (marine-trained)")
+            else:
+                model_path = str(MODEL_DIR / YOLO_MODEL_FALLBACK)
+                logger.warning(
+                    f"Megalodon model not found at {megalodon_path}. "
+                    f"Falling back to {YOLO_MODEL_FALLBACK}. "
+                    f"Run: python -c \"from huggingface_hub import hf_hub_download; "
+                    f"hf_hub_download('FathomNet/megalodon', "
+                    f"'mbari-megalodon-yolov8x.pt', local_dir='data/models')\""
+                )
 
         logger.info(f"Loading YOLO model: {model_path}")
         self.model = YOLO(model_path)
         self.class_names = self.model.names
-        logger.info(f"Model loaded with {len(self.class_names)} classes")
+        self._is_megalodon = len(self.class_names) == 1
+        logger.info(
+            f"Model loaded: {len(self.class_names)} classes "
+            f"({'Megalodon' if self._is_megalodon else 'COCO'})"
+        )
+
+        # Initialize CLIP classifier
+        self.classifier: SpeciesClassifier | None = None
+        if use_classifier:
+            try:
+                self.classifier = SpeciesClassifier()
+            except Exception as e:
+                logger.warning(f"CLIP classifier failed to load: {e}. "
+                             f"Species classification disabled.")
 
     def detect_frame(
         self,
@@ -118,7 +137,7 @@ class MarineDetector:
         frame_number: int,
         confidence_threshold: float = CONFIDENCE_THRESHOLD,
     ) -> FrameResult:
-        """Run detection on a single frame.
+        """Run detection on a single frame without tracking.
 
         Args:
             frame: BGR image as numpy array.
@@ -128,7 +147,6 @@ class MarineDetector:
         Returns:
             FrameResult with detections and annotated frame.
         """
-        # Run YOLO inference
         results = self.model(
             frame,
             conf=confidence_threshold,
@@ -136,100 +154,7 @@ class MarineDetector:
             verbose=False,
         )
 
-        detections = []
-        result = results[0]
-
-        if result.boxes is not None and len(result.boxes) > 0:
-            for box in result.boxes:
-                cls_id = int(box.cls[0])
-                conf = float(box.conf[0])
-                x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
-                coco_class = self.class_names[cls_id]
-
-                # Map COCO detection to marine species
-                species = self._classify_marine_species(
-                    coco_class, frame, (x1, y1, x2, y2)
-                )
-
-                if species is not None:
-                    detection = Detection(
-                        species=species,
-                        confidence=conf,
-                        bbox=(x1, y1, x2, y2),
-                        frame_number=frame_number,
-                    )
-                    detections.append(detection)
-
-        # Create annotated frame
-        annotated = self._annotate_frame(frame.copy(), detections)
-
-        frame_result = FrameResult(
-            frame_number=frame_number,
-            timestamp_sec=0.0,  # Set by caller
-            detections=detections,
-            annotated_frame=annotated,
-        )
-
-        return frame_result
-
-    def detect_frame_with_tracking(
-        self,
-        frame: np.ndarray,
-        frame_number: int,
-        confidence_threshold: float = CONFIDENCE_THRESHOLD,
-    ) -> FrameResult:
-        """Run detection with object tracking on a single frame.
-
-        Uses YOLO's built-in tracker to assign consistent IDs across frames.
-
-        Args:
-            frame: BGR image as numpy array.
-            frame_number: Frame index in the video.
-            confidence_threshold: Minimum confidence for detections.
-
-        Returns:
-            FrameResult with detections (including track IDs) and annotated frame.
-        """
-        # Run YOLO tracking
-        results = self.model.track(
-            frame,
-            conf=confidence_threshold,
-            iou=IOU_THRESHOLD,
-            persist=True,
-            verbose=False,
-        )
-
-        detections = []
-        result = results[0]
-
-        if result.boxes is not None and len(result.boxes) > 0:
-            for box in result.boxes:
-                cls_id = int(box.cls[0])
-                conf = float(box.conf[0])
-                x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
-                coco_class = self.class_names[cls_id]
-
-                # Get track ID if available
-                track_id = None
-                if box.id is not None:
-                    track_id = int(box.id[0])
-
-                # Map to marine species
-                species = self._classify_marine_species(
-                    coco_class, frame, (x1, y1, x2, y2)
-                )
-
-                if species is not None:
-                    detection = Detection(
-                        species=species,
-                        confidence=conf,
-                        bbox=(x1, y1, x2, y2),
-                        frame_number=frame_number,
-                        track_id=track_id,
-                    )
-                    detections.append(detection)
-
-        # Create annotated frame
+        detections = self._process_results(results, frame, frame_number)
         annotated = self._annotate_frame(frame.copy(), detections)
 
         return FrameResult(
@@ -239,170 +164,228 @@ class MarineDetector:
             annotated_frame=annotated,
         )
 
-    def _classify_marine_species(
+    def detect_frame_with_tracking(
         self,
-        coco_class: str,
         frame: np.ndarray,
-        bbox: tuple[int, int, int, int],
-    ) -> str | None:
-        """Classify a COCO detection as a marine species.
+        frame_number: int,
+        confidence_threshold: float = CONFIDENCE_THRESHOLD,
+    ) -> FrameResult:
+        """Run detection with object tracking.
 
-        This is a heuristic mapper. For production, replace with a dedicated
-        marine species classifier (e.g., fine-tuned on FathomNet data).
+        Uses YOLO's built-in ByteTrack to assign consistent IDs across frames,
+        enabling accurate individual counting for population estimation.
 
         Args:
-            coco_class: COCO class name from YOLO.
-            frame: Full frame image.
-            bbox: Bounding box (x1, y1, x2, y2).
+            frame: BGR image as numpy array.
+            frame_number: Frame index in the video.
+            confidence_threshold: Minimum confidence for detections.
 
         Returns:
-            Marine species name or None if not marine-relevant.
+            FrameResult with detections (including track IDs) and annotated frame.
         """
-        # Since we're processing underwater video, we apply a permissive mapping:
-        # - Any detected object in an underwater scene is potentially marine life
-        # - We use the COCO class + visual heuristics to categorize
-
-        # Analyze the region color profile for underwater heuristics
-        x1, y1, x2, y2 = bbox
-        roi = frame[y1:y2, x1:x2]
-
-        if roi.size == 0:
-            return None
-
-        # Calculate mean color in the ROI
-        mean_color = cv2.mean(roi)[:3]  # BGR
-
-        # Size-based heuristics
-        area = (x2 - x1) * (y2 - y1)
-        aspect_ratio = (x2 - x1) / max(y2 - y1, 1)
-
-        # Map COCO classes to marine species with underwater context
-        # In underwater footage, COCO models often detect fish as birds,
-        # marine objects as sports equipment, etc.
-        marine_mappings = {
-            # Animals that could be fish in underwater context
-            "bird": "fish",
-            "cat": "fish",  # Similar silhouette underwater
-            "dog": "fish",
-            # Objects that could be marine life
-            "frisbee": "jellyfish",
-            "kite": "fish",  # Rays, flat fish
-            "sports ball": "sea_urchin",
-            "umbrella": "jellyfish",
-            # Things that are actually what they are
-            "person": None,  # Diver - exclude from marine count
-            "bottle": None,  # Debris
-            "cup": None,
-            # Vehicles - exclude
-            "car": None,
-            "truck": None,
-            "bus": None,
-            "train": None,
-            "airplane": None,
-            "bicycle": None,
-            "motorcycle": None,
-            # Furniture - exclude
-            "chair": None,
-            "couch": None,
-            "bed": None,
-            "dining table": None,
-            "toilet": None,
-            # Electronics - exclude
-            "tv": None,
-            "laptop": None,
-            "cell phone": None,
-            "keyboard": None,
-            "mouse": None,
-        }
-
-        if coco_class in marine_mappings:
-            return marine_mappings[coco_class]
-
-        # For unmapped classes in underwater context, use heuristics
-        # Check if the detection looks "organic" based on color
-        b, g, r = mean_color
-        is_organic_color = (
-            (g > b * 0.5)  # Not too blue-dominant (water)
-            and (area > 500)  # Minimum size
-            and (0.2 < aspect_ratio < 5.0)  # Reasonable shape
+        results = self.model.track(
+            frame,
+            conf=confidence_threshold,
+            iou=IOU_THRESHOLD,
+            persist=True,
+            verbose=False,
         )
 
-        if is_organic_color:
-            # Use aspect ratio to guess category
-            if aspect_ratio > 1.5:
-                return "fish"  # Elongated = likely fish
-            elif aspect_ratio < 0.7:
-                return "coral"  # Tall/vertical = likely coral
-            else:
-                return "unknown_marine"
+        detections = self._process_results(
+            results, frame, frame_number, extract_tracks=True
+        )
+        annotated = self._annotate_frame(frame.copy(), detections)
 
-        return None
+        return FrameResult(
+            frame_number=frame_number,
+            timestamp_sec=0.0,
+            detections=detections,
+            annotated_frame=annotated,
+        )
+
+    def _process_results(
+        self,
+        results,
+        frame: np.ndarray,
+        frame_number: int,
+        extract_tracks: bool = False,
+    ) -> list[Detection]:
+        """Process YOLO results and classify species with CLIP.
+
+        Args:
+            results: YOLO inference results.
+            frame: Original BGR frame.
+            frame_number: Frame index.
+            extract_tracks: Whether to extract track IDs.
+
+        Returns:
+            List of Detection objects with species classification.
+        """
+        result = results[0]
+        if result.boxes is None or len(result.boxes) == 0:
+            return []
+
+        # Extract bounding boxes
+        raw_detections = []
+        for box in result.boxes:
+            conf = float(box.conf[0])
+            x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
+            area = (x2 - x1) * (y2 - y1)
+
+            # Filter tiny detections
+            if area < MIN_DETECTION_AREA_PX:
+                continue
+
+            track_id = None
+            if extract_tracks and box.id is not None:
+                track_id = int(box.id[0])
+
+            raw_detections.append((conf, x1, y1, x2, y2, track_id))
+
+        if not raw_detections:
+            return []
+
+        # Crop regions for CLIP classification
+        crops = []
+        for _, x1, y1, x2, y2, _ in raw_detections:
+            # Add padding around crop for context (helps CLIP)
+            h, w = frame.shape[:2]
+            pad_x = int((x2 - x1) * 0.1)
+            pad_y = int((y2 - y1) * 0.1)
+            cx1 = max(0, x1 - pad_x)
+            cy1 = max(0, y1 - pad_y)
+            cx2 = min(w, x2 + pad_x)
+            cy2 = min(h, y2 + pad_y)
+            crops.append(frame[cy1:cy2, cx1:cx2])
+
+        # Batch classify with CLIP
+        if self.classifier is not None:
+            classifications = self.classifier.classify_batch(crops)
+        else:
+            classifications = [[] for _ in crops]
+
+        # Build Detection objects
+        detections = []
+        for i, (conf, x1, y1, x2, y2, track_id) in enumerate(raw_detections):
+            cls_results = classifications[i]
+
+            if cls_results:
+                # Use top CLIP result
+                top = cls_results[0]
+                det = Detection(
+                    species=top["species_id"],
+                    confidence=conf,
+                    bbox=(x1, y1, x2, y2),
+                    frame_number=frame_number,
+                    track_id=track_id,
+                    common_name=top["common_name"],
+                    scientific_name=top["scientific_name"],
+                    family=top["family"],
+                    trophic_group=top["trophic_group"],
+                    conservation_status=top["conservation_status"],
+                    clip_score=top["clip_score"],
+                )
+            else:
+                # CLIP couldn't classify (background or too ambiguous)
+                # Still record as detection from Megalodon but mark unidentified
+                det = Detection(
+                    species="unidentified_fish",
+                    confidence=conf,
+                    bbox=(x1, y1, x2, y2),
+                    frame_number=frame_number,
+                    track_id=track_id,
+                    common_name="Unidentified",
+                    scientific_name="",
+                    family="Unknown",
+                    trophic_group="unknown",
+                    conservation_status="NE",
+                    clip_score=0.0,
+                )
+
+            detections.append(det)
+
+        return detections
 
     def _annotate_frame(
         self, frame: np.ndarray, detections: list[Detection]
     ) -> np.ndarray:
-        """Draw detection boxes and labels on a frame.
+        """Draw detection boxes with species labels on a frame.
 
-        Args:
-            frame: BGR image to annotate (will be modified in place).
-            detections: List of detections to draw.
-
-        Returns:
-            Annotated frame.
+        Color-coded by trophic group for ecological visualization.
         """
         for det in detections:
             x1, y1, x2, y2 = det.bbox
-            species_info = MARINE_SPECIES_CATEGORIES.get(
-                det.species, MARINE_SPECIES_CATEGORIES["unknown_marine"]
-            )
-            color = species_info["color"]
-            # Convert RGB to BGR for OpenCV
+
+            # Get color from species config, fallback to trophic group color
+            species_info = ANILAO_SPECIES.get(det.species)
+            if species_info:
+                color = species_info["color"]
+            else:
+                from .config import TROPHIC_COLORS
+                color = TROPHIC_COLORS.get(det.trophic_group, (180, 180, 180))
+
             color_bgr = (color[2], color[1], color[0])
 
-            # Draw bounding box
-            cv2.rectangle(frame, (x1, y1), (x2, y2), color_bgr, 2)
+            # Draw bounding box (thicker for higher confidence)
+            thickness = 2 if det.confidence < 0.5 else 3
+            cv2.rectangle(frame, (x1, y1), (x2, y2), color_bgr, thickness)
 
-            # Build label
-            label = f"{det.species}"
+            # Build label: species name + track ID + confidence
+            if det.common_name and det.common_name != "Unidentified":
+                label = det.common_name
+            else:
+                label = det.species.replace("_", " ").title()
+
             if det.track_id is not None:
                 label += f" #{det.track_id}"
             label += f" {det.confidence:.0%}"
+            if det.clip_score > 0:
+                label += f" [{det.clip_score:.0%}]"
 
             # Draw label background
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            font_scale = 0.45
             (label_w, label_h), baseline = cv2.getTextSize(
-                label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1
+                label, font, font_scale, 1
             )
             cv2.rectangle(
                 frame,
                 (x1, y1 - label_h - baseline - 4),
-                (x1 + label_w, y1),
+                (x1 + label_w + 4, y1),
                 color_bgr,
                 -1,
             )
-
-            # Draw label text
             cv2.putText(
-                frame,
-                label,
-                (x1, y1 - baseline - 2),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.5,
-                (255, 255, 255),
-                1,
-                cv2.LINE_AA,
+                frame, label,
+                (x1 + 2, y1 - baseline - 2),
+                font, font_scale, (255, 255, 255), 1, cv2.LINE_AA,
             )
 
-        # Draw detection count overlay
-        count_text = f"Detections: {len(detections)}"
-        cv2.putText(
-            frame,
-            count_text,
-            (10, 30),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.8,
-            (0, 255, 255),
-            2,
-            cv2.LINE_AA,
-        )
+            # Draw conservation status badge for threatened species
+            if det.conservation_status in ("CR", "EN", "VU"):
+                badge = det.conservation_status
+                badge_color = {
+                    "CR": (0, 0, 200), "EN": (0, 100, 255), "VU": (0, 200, 255)
+                }[det.conservation_status]
+                (bw, bh), _ = cv2.getTextSize(badge, font, 0.35, 1)
+                cv2.rectangle(
+                    frame, (x2 - bw - 6, y1), (x2, y1 + bh + 6), badge_color, -1
+                )
+                cv2.putText(
+                    frame, badge, (x2 - bw - 3, y1 + bh + 3),
+                    font, 0.35, (255, 255, 255), 1, cv2.LINE_AA,
+                )
+
+        # Draw overlay: detection count + model info
+        overlay_lines = [
+            f"Detections: {len(detections)}",
+            "Model: FathomNet Megalodon + CLIP",
+        ]
+        for i, line in enumerate(overlay_lines):
+            cv2.putText(
+                frame, line,
+                (10, 25 + i * 22),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 1, cv2.LINE_AA,
+            )
 
         return frame

@@ -10,8 +10,8 @@
     <header>
         <div class="container">
             <h1>Anilao Reef Monitor</h1>
-            <p class="subtitle">Underwater Species Detection &amp; Population Estimation</p>
-            <p class="location">Vivere Azure, Anilao, Batangas, Philippines</p>
+            <p class="subtitle">AI-Powered Marine Species Detection &amp; Reef Health Analysis</p>
+            <p class="location">Vivere Azure, Anilao, Batangas, Philippines &mdash; Coral Triangle</p>
         </div>
     </header>
 
@@ -19,7 +19,7 @@
         <!-- Upload Section -->
         <section id="upload-section" class="card">
             <h2>Upload Underwater Video</h2>
-            <p>Upload a video from the reef to detect and count marine species.</p>
+            <p>Upload a video from the reef. FathomNet Megalodon detects marine organisms, then CLIP identifies species from Anilao's reef catalog.</p>
 
             <div class="upload-area" id="upload-area">
                 <div class="upload-icon">&#127754;</div>
@@ -43,7 +43,7 @@
                 <div class="progress-bar">
                     <div class="progress-fill" id="processing-progress-fill"></div>
                 </div>
-                <p id="processing-status">Initializing detection model...</p>
+                <p id="processing-status">Loading FathomNet Megalodon + CLIP models...</p>
             </div>
             <div id="processing-details" class="details">
                 <span id="frames-processed">0</span> / <span id="frames-total">0</span> frames
@@ -52,12 +52,12 @@
 
         <!-- Results Section -->
         <section id="results-section" class="card" hidden>
-            <h2>Results</h2>
+            <h2>Survey Results</h2>
 
+            <!-- Summary Cards -->
             <div class="results-grid">
-                <!-- Summary Cards -->
                 <div class="result-card">
-                    <h3>Total Species Detected</h3>
+                    <h3>Species Detected</h3>
                     <div class="result-value" id="total-species">-</div>
                 </div>
                 <div class="result-card">
@@ -65,13 +65,30 @@
                     <div class="result-value" id="total-organisms">-</div>
                 </div>
                 <div class="result-card">
-                    <h3>Density (per m&sup2;)</h3>
-                    <div class="result-value" id="total-density">-</div>
+                    <h3>Shannon Diversity H'</h3>
+                    <div class="result-value" id="shannon-diversity">-</div>
                 </div>
                 <div class="result-card">
                     <h3>Processing Time</h3>
                     <div class="result-value" id="processing-time">-</div>
                 </div>
+            </div>
+
+            <!-- Diversity Assessment -->
+            <div id="diversity-section" class="sub-card" hidden>
+                <h3>Reef Health Assessment</h3>
+                <p id="diversity-interpretation"></p>
+                <div class="metrics-row">
+                    <div class="metric"><span class="metric-label">Simpson's D</span><span class="metric-value" id="simpson-d">-</span></div>
+                    <div class="metric"><span class="metric-label">Evenness (J')</span><span class="metric-value" id="evenness">-</span></div>
+                    <div class="metric"><span class="metric-label">Density (/m&sup2;)</span><span class="metric-value" id="total-density">-</span></div>
+                </div>
+            </div>
+
+            <!-- Conservation Alerts -->
+            <div id="conservation-section" class="sub-card alert-card" hidden>
+                <h3>Conservation Alerts</h3>
+                <div id="conservation-alerts"></div>
             </div>
 
             <!-- Annotated Video -->
@@ -85,17 +102,19 @@
 
             <!-- Population Table -->
             <div class="population-table-container">
-                <h3>Population Estimates</h3>
+                <h3>Species Population Estimates</h3>
                 <table id="population-table" class="data-table">
                     <thead>
                         <tr>
                             <th>Species</th>
-                            <th>Unique Count</th>
-                            <th>Total Detections</th>
-                            <th>Avg Confidence</th>
-                            <th>First Seen (s)</th>
-                            <th>Last Seen (s)</th>
-                            <th>Density (/m&sup2;)</th>
+                            <th>Scientific Name</th>
+                            <th>Family</th>
+                            <th>Count</th>
+                            <th>MaxN</th>
+                            <th>Detections</th>
+                            <th>Confidence</th>
+                            <th>Trophic</th>
+                            <th>IUCN</th>
                         </tr>
                     </thead>
                     <tbody id="population-tbody">
@@ -103,27 +122,28 @@
                 </table>
             </div>
 
-            <!-- Download Buttons -->
-            <div class="download-buttons">
-                <a id="download-video-btn" class="btn btn-primary" href="#" download>
-                    Download Annotated Video
-                </a>
-                <a id="download-csv-btn" class="btn btn-secondary" href="#" download>
-                    Download CSV Data
-                </a>
-                <a id="download-json-btn" class="btn btn-secondary" href="#" download>
-                    Download Full JSON
-                </a>
+            <!-- Trophic Analysis -->
+            <div id="trophic-section" class="sub-card" hidden>
+                <h3>Trophic Group Composition</h3>
+                <div id="trophic-bars"></div>
+                <p id="trophic-assessment"></p>
             </div>
 
-            <!-- Methodology Note -->
+            <!-- Download Buttons -->
+            <div class="download-buttons">
+                <a id="download-video-btn" class="btn btn-primary" href="#" download>Download Annotated Video</a>
+                <a id="download-csv-btn" class="btn btn-secondary" href="#" download>Download CSV Data</a>
+                <a id="download-json-btn" class="btn btn-secondary" href="#" download>Download Full JSON</a>
+            </div>
+
+            <!-- Methodology -->
             <div class="methodology">
                 <h3>Methodology</h3>
                 <p id="methodology-text"></p>
             </div>
         </section>
 
-        <!-- Previous Jobs Section -->
+        <!-- Previous Jobs -->
         <section id="jobs-section" class="card">
             <h2>Previous Analyses</h2>
             <div id="jobs-list" class="jobs-list">
@@ -134,7 +154,7 @@
 
     <footer>
         <div class="container">
-            <p>Anilao Reef Monitor v0.1.0 | Monitoring the coral reefs of Anilao, Batangas</p>
+            <p>Anilao Reef Monitor v0.2.0 | FathomNet Megalodon + CLIP | Coral Triangle Monitoring</p>
         </div>
     </footer>
 
