@@ -11,7 +11,7 @@ numpy>=1.24.0
 torch>=2.0.0
 torchvision>=0.15.0
 
-# Species classification (CLIP zero-shot)
+# Species classification (BioCLIP 2 via OpenCLIP)
 open-clip-torch>=2.24.0
 
 # Model download
@@ -19,6 +19,9 @@ huggingface_hub>=0.20.0
 
 # Data processing
 pandas>=2.0.0
+
+# Reference image download (iNaturalist API)
+requests>=2.31.0
 
 # Testing
 pytest>=7.4.0

@@ -29,6 +29,7 @@ Thumbs.db
 data/uploads/*
 data/outputs/*
 data/models/*.pt
+data/reference_images/
 !data/uploads/.gitkeep
 !data/outputs/.gitkeep
 !data/models/.gitkeep

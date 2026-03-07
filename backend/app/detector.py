@@ -387,7 +387,7 @@ class MarineDetector:
         # Draw overlay: detection count + model info
         overlay_lines = [
             f"Detections: {len(detections)}",
-            "Model: FathomNet Megalodon + CLIP",
+            "Model: FathomNet Megalodon + BioCLIP 2",
         ]
         for i, line in enumerate(overlay_lines):
             cv2.putText(
