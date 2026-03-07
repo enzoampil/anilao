@@ -46,12 +46,8 @@ class ProcessingJob:
             "status": self.status,
             "progress": round(self.progress, 2),
             "error": self.error,
-            "output_video_path": str(self.output_video_path)
-            if self.output_video_path
-            else None,
-            "output_data_path": str(self.output_data_path)
-            if self.output_data_path
-            else None,
+            "output_video_path": str(self.output_video_path) if self.output_video_path else None,
+            "output_data_path": str(self.output_data_path) if self.output_data_path else None,
             "total_frames": self.total_frames,
             "processed_frames": self.processed_frames,
             "fps": self.fps,
@@ -154,9 +150,7 @@ class VideoProcessor:
 
         output_video_path = output_dir / f"annotated_{input_path.stem}.mp4"
         fourcc = cv2.VideoWriter_fourcc(*"mp4v")
-        out_writer = cv2.VideoWriter(
-            str(output_video_path), fourcc, job.fps, (width, height)
-        )
+        out_writer = cv2.VideoWriter(str(output_video_path), fourcc, job.fps, (width, height))
 
         all_detections: list[Detection] = []
         frame_results: list[dict] = []
@@ -170,9 +164,7 @@ class VideoProcessor:
 
             if frame_number % frame_sample_rate == 0:
                 # Run detection with tracking
-                frame_result = self.detector.detect_frame_with_tracking(
-                    frame, frame_number
-                )
+                frame_result = self.detector.detect_frame_with_tracking(frame, frame_number)
                 frame_result.timestamp_sec = frame_number / job.fps
 
                 # Update detections with timestamp

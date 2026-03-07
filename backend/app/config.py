@@ -22,7 +22,7 @@ FRAME_SAMPLE_RATE = 5  # Process every Nth frame (30fps / 5 = 6 frames/sec)
 # Detection settings
 CONFIDENCE_THRESHOLD = 0.20
 IOU_THRESHOLD = 0.45
-MIN_DETECTION_AREA_PX = 400  # Ignore tiny detections (noise)
+MIN_DETECTION_AREA_PX = 600  # Ignore tiny detections (noise); ~25x25px minimum
 
 # YOLO model - FathomNet Megalodon (YOLOv8x trained on marine data)
 YOLO_MODEL_NAME = "mbari-megalodon-yolov8x.pt"
@@ -40,18 +40,21 @@ CLIP_CLASSIFICATION_THRESHOLD = 0.15  # Minimum CLIP similarity score
 
 ANILAO_SPECIES = {
     # --- Reef Fish (Pomacentridae - Damselfish/Clownfish) ---
+    # CLIP prompts rewritten for small-crop robustness: use simple visual
+    # descriptions that work at 50-200px crop sizes, not detailed features
+    # only visible in macro photography.
     "clarks_anemonefish": {
         "common_name": "Clark's Anemonefish",
         "scientific_name": "Amphiprion clarkii",
         "family": "Pomacentridae",
         "trophic_group": "omnivore",
         "trophic_level": 2.5,
-        "conservation_status": "LC",  # IUCN Least Concern
-        "color": (255, 140, 0),  # Orange
+        "conservation_status": "LC",
+        "color": (255, 140, 0),
         "clip_labels": [
-            "a clownfish with orange and black stripes on a coral reef",
-            "an anemonefish with yellow tail near sea anemone",
-            "Clark's anemonefish orange black striped tropical fish",
+            "an orange and black clownfish underwater",
+            "a small orange anemonefish near an anemone",
+            "underwater photo of a clownfish on a tropical reef",
         ],
     },
     "false_clown_anemonefish": {
@@ -63,9 +66,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (255, 100, 0),
         "clip_labels": [
-            "a bright orange clownfish with white stripes underwater",
-            "Nemo fish orange with three white bands on coral reef",
-            "Amphiprion ocellaris clownfish anemonefish",
+            "a bright orange clownfish on a coral reef",
+            "a small orange and white tropical fish underwater",
+            "underwater photo of a Nemo clownfish",
         ],
     },
     "threespot_dascyllus": {
@@ -77,9 +80,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (80, 80, 80),
         "clip_labels": [
-            "a small black and white damselfish with spots underwater",
-            "dark damselfish with three white spots on coral reef",
-            "Dascyllus trimaculatus threespot damselfish",
+            "a small dark damselfish on a coral reef",
+            "a small black and white reef fish underwater",
+            "underwater photo of a dark damselfish near coral",
         ],
     },
     "bluegreen_chromis": {
@@ -91,9 +94,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (0, 200, 150),
         "clip_labels": [
-            "a small bright green fish in a school on coral reef",
-            "school of small blue-green chromis fish underwater",
-            "Chromis viridis green reef fish schooling",
+            "a small green fish on a coral reef",
+            "a tiny blue-green reef fish underwater",
+            "underwater photo of small green chromis fish",
         ],
     },
     "sergeant_major": {
@@ -105,9 +108,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (255, 255, 100),
         "clip_labels": [
-            "a yellow and black striped sergeant major fish",
-            "damselfish with vertical black bars on yellow body",
-            "Abudefduf saxatilis sergeant major reef fish",
+            "a yellow fish with dark vertical bars underwater",
+            "a small striped damselfish on a coral reef",
+            "underwater photo of a sergeant major fish",
         ],
     },
     # --- Wrasses (Labridae) ---
@@ -120,9 +123,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (0, 180, 220),
         "clip_labels": [
-            "a colorful wrasse with blue and green bars underwater",
-            "tropical wrasse fish with vertical bars on coral reef",
-            "Thalassoma hardwicke sixbar wrasse",
+            "a colorful wrasse fish on a coral reef",
+            "a blue and green tropical wrasse underwater",
+            "underwater photo of a wrasse swimming over coral",
         ],
     },
     # --- Butterflyfish (Chaetodontidae) ---
@@ -135,9 +138,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (255, 255, 255),
         "clip_labels": [
-            "a black and white butterflyfish with long dorsal fin",
-            "bannerfish with elongated white dorsal pennant underwater",
-            "Heniochus acuminatus Moorish idol shaped fish",
+            "a black and white bannerfish underwater",
+            "a tall tropical fish with a long dorsal fin",
+            "underwater photo of a bannerfish on coral reef",
         ],
     },
     "butterflyfish": {
@@ -149,9 +152,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (255, 230, 0),
         "clip_labels": [
-            "a yellow butterflyfish with black eye stripe underwater",
-            "small flat disc-shaped yellow tropical fish on coral",
-            "Chaetodon butterflyfish coral reef",
+            "a small yellow butterflyfish underwater",
+            "a flat round yellow tropical fish on a reef",
+            "underwater photo of a butterflyfish near coral",
         ],
     },
     # --- Moorish Idol ---
@@ -164,9 +167,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (255, 215, 0),
         "clip_labels": [
-            "a Moorish idol with black white and yellow stripes",
-            "elongated snout fish with trailing dorsal filament",
-            "Zanclus cornutus Moorish idol tropical reef fish",
+            "a Moorish idol fish underwater on a reef",
+            "a black white and yellow striped tropical fish",
+            "underwater photo of a Moorish idol",
         ],
     },
     # --- Parrotfish (Scaridae) ---
@@ -179,9 +182,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (0, 200, 100),
         "clip_labels": [
-            "a colorful parrotfish with beak-like mouth on reef",
-            "large green or blue parrotfish grazing on coral",
-            "Scarus parrotfish tropical reef herbivore",
+            "a large colorful parrotfish on a coral reef",
+            "a green or blue parrotfish underwater",
+            "underwater photo of a parrotfish near coral",
         ],
     },
     # --- Fusiliers (Caesionidae) ---
@@ -194,9 +197,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (100, 150, 255),
         "clip_labels": [
-            "a school of blue fusilier fish with yellow tails",
-            "streamlined blue and yellow schooling fish underwater",
-            "Caesio cuning yellowtail fusilier school",
+            "blue and yellow fusilier fish underwater",
+            "a sleek blue schooling fish on a reef",
+            "underwater photo of fusilier fish swimming",
         ],
     },
     # --- Lionfish (Scorpaenidae) ---
@@ -209,9 +212,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (200, 50, 50),
         "clip_labels": [
-            "a lionfish with striped fan-like pectoral fins underwater",
-            "venomous lionfish with red and white stripes on reef",
-            "Pterois volitans lionfish ornate spiny fins",
+            "a lionfish with fan-like fins underwater",
+            "a red and white striped lionfish on a reef",
+            "underwater photo of a venomous lionfish",
         ],
     },
     # --- Triggerfish (Balistidae) ---
@@ -224,9 +227,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (100, 130, 80),
         "clip_labels": [
-            "a large triggerfish with bold markings on coral reef",
-            "titan triggerfish with patterned body underwater",
-            "Balistoides viridescens titan triggerfish",
+            "a large triggerfish on a coral reef",
+            "a stocky patterned triggerfish underwater",
+            "underwater photo of a titan triggerfish",
         ],
     },
     # --- Groupers (Serranidae) ---
@@ -236,12 +239,12 @@ ANILAO_SPECIES = {
         "family": "Serranidae",
         "trophic_group": "carnivore",
         "trophic_level": 3.8,
-        "conservation_status": "VU",  # Many species vulnerable
+        "conservation_status": "VU",
         "color": (139, 90, 43),
         "clip_labels": [
-            "a large grouper fish resting near coral reef",
-            "brown or spotted grouper with large mouth underwater",
-            "Epinephelus grouper reef predator",
+            "a large brown grouper fish on a reef",
+            "a spotted grouper resting near coral underwater",
+            "underwater photo of a grouper fish",
         ],
     },
     # --- Sweetlips (Haemulidae) ---
@@ -254,9 +257,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (180, 180, 100),
         "clip_labels": [
-            "a sweetlips fish with spotted pattern on coral reef",
-            "large thick-lipped fish with polka dots underwater",
-            "Plectorhinchus sweetlips spotted reef fish",
+            "a spotted sweetlips fish on a coral reef",
+            "a large thick-lipped spotted fish underwater",
+            "underwater photo of a sweetlips reef fish",
         ],
     },
     # --- Rays ---
@@ -266,12 +269,12 @@ ANILAO_SPECIES = {
         "family": "Dasyatidae",
         "trophic_group": "carnivore",
         "trophic_level": 3.5,
-        "conservation_status": "NT",  # Near Threatened
+        "conservation_status": "NT",
         "color": (70, 130, 180),
         "clip_labels": [
-            "a flat stingray with blue spots on sandy bottom",
-            "blue-spotted ray resting on ocean floor near coral",
-            "Neotrygon kuhlii blue-spotted stingray",
+            "a flat stingray on the ocean floor",
+            "a blue-spotted ray resting on sand underwater",
+            "underwater photo of a stingray near coral",
         ],
     },
     # --- Sea Turtles ---
@@ -281,12 +284,12 @@ ANILAO_SPECIES = {
         "family": "Cheloniidae",
         "trophic_group": "omnivore",
         "trophic_level": 2.5,
-        "conservation_status": "CR",  # Critically Endangered
+        "conservation_status": "CR",
         "color": (0, 128, 128),
         "clip_labels": [
-            "a sea turtle swimming over coral reef underwater",
-            "hawksbill turtle with patterned shell on reef",
-            "Eretmochelys imbricata sea turtle diving",
+            "a sea turtle swimming underwater",
+            "a turtle on a coral reef underwater",
+            "underwater photo of a sea turtle",
         ],
     },
     # --- Nudibranchs ---
@@ -299,9 +302,9 @@ ANILAO_SPECIES = {
         "conservation_status": "LC",
         "color": (255, 0, 255),
         "clip_labels": [
-            "a colorful nudibranch sea slug on coral reef",
-            "bright colored small sea slug with gills on reef",
-            "nudibranch chromodoris underwater macro",
+            "a colorful nudibranch sea slug underwater",
+            "a bright small slug on a coral reef",
+            "underwater macro photo of a nudibranch",
         ],
     },
     # --- Non-Fish: Coral and Substrate ---
@@ -357,9 +360,11 @@ ANILAO_SPECIES = {
         "conservation_status": "NE",
         "color": (180, 180, 180),
         "clip_labels": [
-            "a small fish swimming on a coral reef underwater",
-            "tropical reef fish underwater in the ocean",
-            "fish on underwater coral reef",
+            "a fish swimming on a coral reef underwater",
+            "a tropical reef fish in the ocean",
+            "underwater photo of a fish near coral",
+            "a marine fish on an underwater reef",
+            "fish visible in underwater reef footage",
         ],
     },
     "unidentified_invertebrate": {
@@ -371,23 +376,21 @@ ANILAO_SPECIES = {
         "conservation_status": "NE",
         "color": (150, 150, 150),
         "clip_labels": [
-            "a marine invertebrate on underwater reef",
-            "sea creature without backbone on coral",
-            "underwater invertebrate organism",
+            "a marine invertebrate on an underwater reef",
+            "a sea creature on coral underwater",
+            "underwater photo of a reef invertebrate",
         ],
     },
 }
 
-# Background/non-organism labels for CLIP to filter out false positives
+# Background/non-organism labels for CLIP to filter out false positives.
+# Kept conservative -- removed "open water" and "blurry background" labels
+# that were too aggressively matching small fish crops in blue water.
 BACKGROUND_LABELS = [
-    "open water with nothing in it",
-    "sandy ocean bottom with no animals",
-    "blurry underwater background out of focus",
     "a scuba diver or snorkeler underwater",
     "underwater camera equipment or housing",
-    "sunlight rays filtering through ocean water",
-    "rocky reef substrate with no visible organisms",
-    "water surface with waves from below",
+    "sandy ocean bottom with no animals or fish",
+    "water surface seen from below with waves and light",
 ]
 
 # Population estimation settings

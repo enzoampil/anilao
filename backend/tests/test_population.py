@@ -13,8 +13,16 @@ class TestPopulationEstimator:
     def setup_method(self):
         self.estimator = PopulationEstimator()
 
-    def _make_det(self, species="fish", conf=0.9, bbox=(10, 10, 50, 50),
-                  frame=0, track_id=None, trophic="omnivore", status="LC"):
+    def _make_det(
+        self,
+        species="fish",
+        conf=0.9,
+        bbox=(10, 10, 50, 50),
+        frame=0,
+        track_id=None,
+        trophic="omnivore",
+        status="LC",
+    ):
         """Helper to create a Detection with v2 fields."""
         return Detection(
             species=species,

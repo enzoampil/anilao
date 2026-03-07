@@ -34,6 +34,7 @@ class TestAPIRoutes:
 
     def test_upload_invalid_file_type(self, client):
         from io import BytesIO
+
         response = client.post(
             "/api/upload",
             files={"file": ("test.txt", BytesIO(b"not a video"), "text/plain")},
@@ -58,7 +59,5 @@ class TestAPIRoutes:
         assert response.status_code == 400
 
     def test_process_local_nonexistent_file(self, client):
-        response = client.post(
-            "/api/process-local", json={"path": "/nonexistent/file.mp4"}
-        )
+        response = client.post("/api/process-local", json={"path": "/nonexistent/file.mp4"})
         assert response.status_code == 404

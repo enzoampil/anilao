@@ -114,14 +114,20 @@ class TestMarineDetector:
         frame = np.zeros((480, 640, 3), dtype=np.uint8)
         detections = [
             Detection(
-                "clarks_anemonefish", 0.9, (10, 10, 100, 100), 0,
+                "clarks_anemonefish",
+                0.9,
+                (10, 10, 100, 100),
+                0,
                 track_id=1,
                 common_name="Clark's Anemonefish",
                 conservation_status="LC",
                 clip_score=0.3,
             ),
             Detection(
-                "sea_turtle", 0.7, (200, 200, 400, 400), 0,
+                "sea_turtle",
+                0.7,
+                (200, 200, 400, 400),
+                0,
                 common_name="Hawksbill Sea Turtle",
                 conservation_status="CR",
                 clip_score=0.22,

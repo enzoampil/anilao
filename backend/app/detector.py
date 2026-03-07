@@ -108,7 +108,7 @@ class MarineDetector:
                 logger.warning(
                     f"Megalodon model not found at {megalodon_path}. "
                     f"Falling back to {YOLO_MODEL_FALLBACK}. "
-                    f"Run: python -c \"from huggingface_hub import hf_hub_download; "
+                    f'Run: python -c "from huggingface_hub import hf_hub_download; '
                     f"hf_hub_download('FathomNet/megalodon', "
                     f"'mbari-megalodon-yolov8x.pt', local_dir='data/models')\""
                 )
@@ -128,8 +128,9 @@ class MarineDetector:
             try:
                 self.classifier = SpeciesClassifier()
             except Exception as e:
-                logger.warning(f"CLIP classifier failed to load: {e}. "
-                             f"Species classification disabled.")
+                logger.warning(
+                    f"CLIP classifier failed to load: {e}. Species classification disabled."
+                )
 
     def detect_frame(
         self,
@@ -191,9 +192,7 @@ class MarineDetector:
             verbose=False,
         )
 
-        detections = self._process_results(
-            results, frame, frame_number, extract_tracks=True
-        )
+        detections = self._process_results(results, frame, frame_number, extract_tracks=True)
         annotated = self._annotate_frame(frame.copy(), detections)
 
         return FrameResult(
@@ -246,12 +245,15 @@ class MarineDetector:
             return []
 
         # Crop regions for CLIP classification
+        # Use generous padding (40%) so CLIP gets reef context around each detection.
+        # Enforce minimum 100x100px crop -- tiny fish crops are unrecognizable to CLIP.
+        MIN_CROP_SIZE = 100
         crops = []
         for _, x1, y1, x2, y2, _ in raw_detections:
-            # Add padding around crop for context (helps CLIP)
             h, w = frame.shape[:2]
-            pad_x = int((x2 - x1) * 0.1)
-            pad_y = int((y2 - y1) * 0.1)
+            det_w, det_h = x2 - x1, y2 - y1
+            pad_x = max(int(det_w * 0.4), (MIN_CROP_SIZE - det_w) // 2)
+            pad_y = max(int(det_h * 0.4), (MIN_CROP_SIZE - det_h) // 2)
             cx1 = max(0, x1 - pad_x)
             cy1 = max(0, y1 - pad_y)
             cx2 = min(w, x2 + pad_x)
@@ -306,9 +308,7 @@ class MarineDetector:
 
         return detections
 
-    def _annotate_frame(
-        self, frame: np.ndarray, detections: list[Detection]
-    ) -> np.ndarray:
+    def _annotate_frame(self, frame: np.ndarray, detections: list[Detection]) -> np.ndarray:
         """Draw detection boxes with species labels on a frame.
 
         Color-coded by trophic group for ecological visualization.
@@ -322,6 +322,7 @@ class MarineDetector:
                 color = species_info["color"]
             else:
                 from .config import TROPHIC_COLORS
+
                 color = TROPHIC_COLORS.get(det.trophic_group, (180, 180, 180))
 
             color_bgr = (color[2], color[1], color[0])
@@ -345,9 +346,7 @@ class MarineDetector:
             # Draw label background
             font = cv2.FONT_HERSHEY_SIMPLEX
             font_scale = 0.45
-            (label_w, label_h), baseline = cv2.getTextSize(
-                label, font, font_scale, 1
-            )
+            (label_w, label_h), baseline = cv2.getTextSize(label, font, font_scale, 1)
             cv2.rectangle(
                 frame,
                 (x1, y1 - label_h - baseline - 4),
@@ -356,24 +355,33 @@ class MarineDetector:
                 -1,
             )
             cv2.putText(
-                frame, label,
+                frame,
+                label,
                 (x1 + 2, y1 - baseline - 2),
-                font, font_scale, (255, 255, 255), 1, cv2.LINE_AA,
+                font,
+                font_scale,
+                (255, 255, 255),
+                1,
+                cv2.LINE_AA,
             )
 
             # Draw conservation status badge for threatened species
             if det.conservation_status in ("CR", "EN", "VU"):
                 badge = det.conservation_status
-                badge_color = {
-                    "CR": (0, 0, 200), "EN": (0, 100, 255), "VU": (0, 200, 255)
-                }[det.conservation_status]
+                badge_color = {"CR": (0, 0, 200), "EN": (0, 100, 255), "VU": (0, 200, 255)}[
+                    det.conservation_status
+                ]
                 (bw, bh), _ = cv2.getTextSize(badge, font, 0.35, 1)
-                cv2.rectangle(
-                    frame, (x2 - bw - 6, y1), (x2, y1 + bh + 6), badge_color, -1
-                )
+                cv2.rectangle(frame, (x2 - bw - 6, y1), (x2, y1 + bh + 6), badge_color, -1)
                 cv2.putText(
-                    frame, badge, (x2 - bw - 3, y1 + bh + 3),
-                    font, 0.35, (255, 255, 255), 1, cv2.LINE_AA,
+                    frame,
+                    badge,
+                    (x2 - bw - 3, y1 + bh + 3),
+                    font,
+                    0.35,
+                    (255, 255, 255),
+                    1,
+                    cv2.LINE_AA,
                 )
 
         # Draw overlay: detection count + model info
@@ -383,9 +391,14 @@ class MarineDetector:
         ]
         for i, line in enumerate(overlay_lines):
             cv2.putText(
-                frame, line,
+                frame,
+                line,
                 (10, 25 + i * 22),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 1, cv2.LINE_AA,
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.55,
+                (0, 255, 255),
+                1,
+                cv2.LINE_AA,
             )
 
         return frame

@@ -78,12 +78,8 @@ class PopulationEstimator:
                 "unique_count": unique_count,
                 "maxn": maxn,
                 "total_detections": len(dets),
-                "avg_confidence": round(
-                    sum(d.confidence for d in dets) / len(dets), 3
-                ),
-                "avg_clip_score": round(
-                    sum(d.clip_score for d in dets) / len(dets), 4
-                ),
+                "avg_confidence": round(sum(d.confidence for d in dets) / len(dets), 3),
+                "avg_clip_score": round(sum(d.clip_score for d in dets) / len(dets), 4),
                 "first_seen_sec": round(
                     min(d.frame_number for d in dets) / fps if fps > 0 else 0, 2
                 ),
@@ -112,9 +108,7 @@ class PopulationEstimator:
         density_per_sq_meter = {}
         for species, count in all_unique_counts.items():
             if ESTIMATED_FOV_AREA_SQ_METERS > 0:
-                density_per_sq_meter[species] = round(
-                    count / ESTIMATED_FOV_AREA_SQ_METERS, 2
-                )
+                density_per_sq_meter[species] = round(count / ESTIMATED_FOV_AREA_SQ_METERS, 2)
 
         return {
             "species_counts": species_counts,
@@ -123,9 +117,7 @@ class PopulationEstimator:
             "observation_area_sq_meters": ESTIMATED_FOV_AREA_SQ_METERS,
             "video_duration_sec": round(video_duration_sec, 2),
             "density_per_sq_meter": density_per_sq_meter,
-            "total_density_per_sq_meter": round(
-                total_unique / ESTIMATED_FOV_AREA_SQ_METERS, 2
-            )
+            "total_density_per_sq_meter": round(total_unique / ESTIMATED_FOV_AREA_SQ_METERS, 2)
             if ESTIMATED_FOV_AREA_SQ_METERS > 0
             else 0,
             "diversity_indices": diversity,
@@ -274,17 +266,17 @@ class PopulationEstimator:
                     "total_individuals": 0,
                 }
             trophic_groups[group]["count"] += 1
-            trophic_groups[group]["species"].append(
-                data.get("common_name", species_id)
-            )
+            trophic_groups[group]["species"].append(data.get("common_name", species_id))
             trophic_groups[group]["total_individuals"] += data["unique_count"]
 
         total_individuals = sum(g["total_individuals"] for g in trophic_groups.values())
 
         for group_data in trophic_groups.values():
-            group_data["proportion"] = round(
-                group_data["total_individuals"] / total_individuals, 3
-            ) if total_individuals > 0 else 0
+            group_data["proportion"] = (
+                round(group_data["total_individuals"] / total_individuals, 3)
+                if total_individuals > 0
+                else 0
+            )
 
         # Assess trophic balance
         herbivore_pct = trophic_groups.get("herbivore", {}).get("proportion", 0)
@@ -310,14 +302,16 @@ class PopulationEstimator:
         for species_id, data in species_counts.items():
             status = data.get("conservation_status", "NE")
             if status in concern_statuses:
-                alerts.append({
-                    "species": data.get("common_name", species_id),
-                    "scientific_name": data.get("scientific_name", ""),
-                    "status_code": status,
-                    "status_name": IUCN_STATUS.get(status, status),
-                    "count": data["unique_count"],
-                    "note": self._conservation_note(species_id, status),
-                })
+                alerts.append(
+                    {
+                        "species": data.get("common_name", species_id),
+                        "scientific_name": data.get("scientific_name", ""),
+                        "status_code": status,
+                        "status_name": IUCN_STATUS.get(status, status),
+                        "count": data["unique_count"],
+                        "note": self._conservation_note(species_id, status),
+                    }
+                )
 
         # Sort by severity: CR > EN > VU > NT
         severity = {"CR": 0, "EN": 1, "VU": 2, "NT": 3}
@@ -358,66 +352,90 @@ class PopulationEstimator:
             writer = csv.writer(f)
 
             # Header
-            writer.writerow([
-                "Species", "Scientific Name", "Family",
-                "Unique Count", "MaxN", "Total Detections",
-                "Avg Confidence", "Avg CLIP Score",
-                "First Seen (sec)", "Last Seen (sec)",
-                "Trophic Group", "Trophic Level",
-                "IUCN Status", "Density (per m2)",
-            ])
+            writer.writerow(
+                [
+                    "Species",
+                    "Scientific Name",
+                    "Family",
+                    "Unique Count",
+                    "MaxN",
+                    "Total Detections",
+                    "Avg Confidence",
+                    "Avg CLIP Score",
+                    "First Seen (sec)",
+                    "Last Seen (sec)",
+                    "Trophic Group",
+                    "Trophic Level",
+                    "IUCN Status",
+                    "Density (per m2)",
+                ]
+            )
 
             # Species rows
             for species_id, data in species_counts.items():
-                density = population_data.get("density_per_sq_meter", {}).get(
-                    species_id, 0
+                density = population_data.get("density_per_sq_meter", {}).get(species_id, 0)
+                writer.writerow(
+                    [
+                        data.get("common_name", species_id),
+                        data.get("scientific_name", ""),
+                        data.get("family", ""),
+                        data["unique_count"],
+                        data.get("maxn", 0),
+                        data["total_detections"],
+                        data["avg_confidence"],
+                        data.get("avg_clip_score", 0),
+                        data["first_seen_sec"],
+                        data["last_seen_sec"],
+                        data.get("trophic_group", ""),
+                        data.get("trophic_level", ""),
+                        data.get("conservation_status", ""),
+                        density,
+                    ]
                 )
-                writer.writerow([
-                    data.get("common_name", species_id),
-                    data.get("scientific_name", ""),
-                    data.get("family", ""),
-                    data["unique_count"],
-                    data.get("maxn", 0),
-                    data["total_detections"],
-                    data["avg_confidence"],
-                    data.get("avg_clip_score", 0),
-                    data["first_seen_sec"],
-                    data["last_seen_sec"],
-                    data.get("trophic_group", ""),
-                    data.get("trophic_level", ""),
-                    data.get("conservation_status", ""),
-                    density,
-                ])
 
             # Summary section
             writer.writerow([])
             diversity = population_data.get("diversity_indices", {})
             writer.writerow(["--- SUMMARY ---"])
-            writer.writerow([
-                "Total Organisms",
-                population_data.get("total_unique_organisms", 0),
-            ])
-            writer.writerow([
-                "Total Species",
-                population_data.get("total_species", 0),
-            ])
-            writer.writerow([
-                "Shannon-Wiener H'",
-                diversity.get("shannon_wiener", 0),
-            ])
-            writer.writerow([
-                "Simpson's Diversity",
-                diversity.get("simpson", 0),
-            ])
-            writer.writerow([
-                "Evenness (Pielou J')",
-                diversity.get("evenness", 0),
-            ])
-            writer.writerow([
-                f"Observation area: {population_data.get('observation_area_sq_meters', 0)} m2",
-            ])
-            writer.writerow([
-                f"Video duration: {population_data.get('video_duration_sec', 0)} sec",
-            ])
+            writer.writerow(
+                [
+                    "Total Organisms",
+                    population_data.get("total_unique_organisms", 0),
+                ]
+            )
+            writer.writerow(
+                [
+                    "Total Species",
+                    population_data.get("total_species", 0),
+                ]
+            )
+            writer.writerow(
+                [
+                    "Shannon-Wiener H'",
+                    diversity.get("shannon_wiener", 0),
+                ]
+            )
+            writer.writerow(
+                [
+                    "Simpson's Diversity",
+                    diversity.get("simpson", 0),
+                ]
+            )
+            writer.writerow(
+                [
+                    "Evenness (Pielou J')",
+                    diversity.get("evenness", 0),
+                ]
+            )
+            writer.writerow(
+                [
+                    f"Observation area: {population_data.get('observation_area_sq_meters', 0)} m2",
+                ]
+            )
+            writer.writerow(
+                [
+                    f"Video duration: {population_data.get('video_duration_sec', 0)} sec",
+                ]
+            )
 
         logger.info(f"Population summary saved to {output_path}")

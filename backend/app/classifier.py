@@ -78,9 +78,7 @@ class SpeciesClassifier:
         with torch.no_grad():
             tokens = self.tokenizer(self.all_labels).to(self.device)
             self.text_features = self.model.encode_text(tokens)
-            self.text_features = self.text_features / self.text_features.norm(
-                dim=-1, keepdim=True
-            )
+            self.text_features = self.text_features / self.text_features.norm(dim=-1, keepdim=True)
 
     def classify(
         self,
@@ -120,12 +118,11 @@ class SpeciesClassifier:
         background_scores = similarity[self.background_start_idx :]
 
         max_species_score = float(np.max(species_scores)) if len(species_scores) > 0 else 0
-        max_background_score = (
-            float(np.max(background_scores)) if len(background_scores) > 0 else 0
-        )
+        max_background_score = float(np.max(background_scores)) if len(background_scores) > 0 else 0
 
-        # If background is the best match, this is not a real organism
-        if max_background_score > max_species_score:
+        # If background clearly beats species, this is not a real organism.
+        # Use a margin so borderline cases (small fish in open water) still pass.
+        if max_background_score > max_species_score + 0.05:
             return []
 
         # Aggregate scores per species (max across that species' labels)
@@ -139,9 +136,7 @@ class SpeciesClassifier:
                 species_scores_agg[species_id] = max(species_scores_agg[species_id], score)
 
         # Sort by score
-        sorted_species = sorted(
-            species_scores_agg.items(), key=lambda x: x[1], reverse=True
-        )
+        sorted_species = sorted(species_scores_agg.items(), key=lambda x: x[1], reverse=True)
 
         # Filter by threshold and build results
         results = []
@@ -212,7 +207,7 @@ class SpeciesClassifier:
             max_species = float(np.max(species_sim)) if len(species_sim) > 0 else 0
             max_bg = float(np.max(background_sim)) if len(background_sim) > 0 else 0
 
-            if max_bg > max_species:
+            if max_bg > max_species + 0.05:
                 continue
 
             # Aggregate per species
@@ -225,9 +220,7 @@ class SpeciesClassifier:
                 else:
                     species_scores[species_id] = max(species_scores[species_id], score)
 
-            sorted_species = sorted(
-                species_scores.items(), key=lambda x: x[1], reverse=True
-            )
+            sorted_species = sorted(species_scores.items(), key=lambda x: x[1], reverse=True)
 
             for species_id, score in sorted_species[:1]:  # Top-1 for batch
                 if score < CLIP_CLASSIFICATION_THRESHOLD:
